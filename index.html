@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>HSE PIBG SMK Selinsing</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#f6f4fb">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="HSE PIBG">
 <style>
 :root{--bg:#f6f4fb;--card:#fff;--ink:#241f3a;--mut:#645e80;--line:#e2deef;--yp:#e7e0fa;--sp:#d8f1e4;--bp:#fde2d0;--in:#16794a;--out:#c4262e;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root{--bg:#14121f;--card:#1e1b2e;--ink:#efeefa;--mut:#aaa6c4;--line:#322e48;--yp:#2f2850;--sp:#1d3a2e;--bp:#4a2f20;--in:#5fd49a;--out:#ff7b81;color-scheme:dark}}
@@ -159,6 +165,7 @@ if(await mohon(sb.from("fail").delete().eq("id",f.id),"Fail tidak dipadam.")){aw
 });
 document.addEventListener("input",e=>{if(e.target.id==="jn")isiKat();
 if(["ak","ks","ky","as"].includes(e.target.id)){const n=$("ak").value.split("\n").filter(x=>x.trim()).length,s=($("as").checked?Math.round($("ks").value*100):0)+Math.round($("ky").value*100)*n;$("kira").textContent="Jumlah: "+rm(s)+" ("+n+" anak)"}});
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 mula();
 </script>
 </body>
