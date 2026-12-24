@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>HSE PIBG SMK Selinsing</title>
+<style>
+:root{--bg:#f6f4fb;--card:#fff;--ink:#241f3a;--mut:#645e80;--line:#e2deef;--yp:#e7e0fa;--sp:#d8f1e4;--bp:#fde2d0;--in:#16794a;--out:#c4262e;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root{--bg:#14121f;--card:#1e1b2e;--ink:#efeefa;--mut:#aaa6c4;--line:#322e48;--yp:#2f2850;--sp:#1d3a2e;--bp:#4a2f20;--in:#5fd49a;--out:#ff7b81;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:14px}.kepala{display:flex;gap:12px;align-items:center}.kepala img{border-radius:50%;background:#fff}
+h1{font-size:1.1rem;margin:0}h2{font-size:1rem;margin:0 0 8px}small,.mut{color:var(--mut)}
+label{display:block;font-size:.85rem;margin-top:8px}
+input,select,textarea,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 12px;width:100%}
+button{cursor:pointer;font-weight:600}button:disabled{opacity:.5}.u{border:0;background:var(--w);margin-top:10px}
+.pil{display:flex;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:5px;margin:12px 0}
+.pil button{border:0;border-radius:999px;background:none;padding:9px 4px}.pil button[aria-selected=true]{background:var(--w)}
+.kad{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:12px;overflow-x:auto}
+.hero{border-radius:20px;padding:16px;background:var(--w);margin-bottom:12px}.chip{display:inline-block;border-radius:999px;padding:2px 10px;font-size:.78rem;background:var(--card);border:1px solid var(--line)}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}.g3 div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px}.g3 b{display:block}
+.d2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.in{color:var(--in)}.out{color:var(--out)}
+.r{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding:9px 0}.r button{width:auto;padding:5px 10px;margin-left:4px}
+svg{width:100%;height:auto}svg text{fill:var(--mut);font-size:11px}.bar{display:block;height:8px;border-radius:4px;background:var(--out)}
+</style>
+</head>
+<body>
+<main>
+<div class="kepala"><img id="logo" src="logo.jpg" alt="Logo PIBG SMKS" width="56" height="56"><div><h1>HSE PIBG SMK Selinsing</h1><small>Sistem pengurusan PIBG</small></div></div>
+<p id="mesej" role="status" class="mut"></p>
+<form id="log" class="kad" hidden><h2>Log masuk</h2><label>E-mel<input id="em" type="email" required autocomplete="username"></label><label>Kata laluan<input id="kl" type="password" required autocomplete="current-password"></label><button class="u" style="--w:var(--bp)">Log masuk</button></form>
+<div id="app" hidden>
+<div class="kad" style="margin-top:12px"><small>Selamat datang</small><h2 id="nm" style="font-size:1.15rem;margin:2px 0 6px"></h2><span class="chip" id="pr"></span> <button id="keluar" style="width:auto;padding:3px 10px;float:right">Log keluar</button></div>
+<div class="pil" id="pil" role="tablist"></div><div id="isi"></div>
+</div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const sb=supabase.createClient("https://nfiuudalzegdboeecelw.supabase.co","sb_publishable_RNXbVNine8JwDDIv9jP-SA_kQvkABKa");
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const rm=s=>(s<0?"-":"")+"RM "+(Math.abs(s)/100).toLocaleString("en-MY",{minimumFractionDigits:2});
+const TAB=[["ydp","Yang Dipertua","--yp"],["setiausaha","Setiausaha","--sp"],["bendahari","Bendahari","--bp"]];
+const LBL={pentadbir:"YDP / NYDP / Pentadbir / AJK",setiausaha:"Setiausaha",bendahari:"Bendahari"};
+const KAT={pertama:["Baki permulaan"],masuk:["Sumbangan","Kutipan","Peruntukan","Bayaran/Yuran","Pemulangan Wang","Lain-lain"],keluar:["Bahan Pembelajaran","Peralatan","Program/Aktiviti","Penyelenggaraan","Pengurusan","Kebajikan","Lain-lain"]};
+let P=null,D=[],F=[],tab="ydp",sah=null,semasa=null,idResit="";
+const msg=t=>$("mesej").textContent=t||"";
+const tulis=()=>["bendahari","setiausaha"].includes(P.peranan);
+const jum=a=>a.reduce((t,r)=>t+(r.batal?0:+r.sen),0);
+const kel=r=>r.jenis==="keluar";
+const mohon=async(p,pesan)=>{const{data,error}=await p;if(error){msg(pesan||"Tidak berjaya. Cuba lagi.");return null}msg("");return data??true};
+
+async function mula(){const{data:{session}}=await sb.auth.getSession();session?masuk(session.user):($("log").hidden=false)}
+$("log").onsubmit=async e=>{e.preventDefault();const{data,error}=await sb.auth.signInWithPassword({email:$("em").value.trim(),password:$("kl").value});
+if(error)return msg("E-mel atau kata laluan salah.");$("kl").value="";masuk(data.user)};
+$("keluar").onclick=async()=>{await sb.auth.signOut();location.reload()};
+async function masuk(u){
+const{data}=await sb.from("peranan").select("nama,peranan").eq("user_id",u.id).maybeSingle();
+if(!data){await sb.auth.signOut();$("log").hidden=false;return msg("Akaun ini belum ditetapkan peranan. Hubungi Setiausaha.")}
+P=data;$("log").hidden=true;$("app").hidden=false;$("nm").textContent=P.nama;$("pr").textContent=LBL[P.peranan];
+await muat();papar()}
+async function muat(){
+const[a,b]=await Promise.all([sb.from("rekod").select("*").order("tarikh",{ascending:false}).order("dicipta_pada",{ascending:false}),sb.from("fail").select("*").order("dicipta_pada",{ascending:false})]);
+if(a.error||b.error)msg("Data tidak dapat dimuatkan.");D=a.data||[];F=b.data||[]}
+
+function ringkas(){
+const m=D.filter(r=>!kel(r)),k=D.filter(kel),bl=[...new Set(D.map(r=>r.tarikh.slice(0,7)))].sort().slice(-6);
+const v=bl.map(b=>[m,k].map(a=>jum(a.filter(r=>r.tarikh.startsWith(b))))),mk=Math.max(1,...v.flat());
+const kum={};k.forEach(r=>{if(!r.batal)kum[r.kategori]=(kum[r.kategori]||0)+ +r.sen});
+return `<div class="g3"><div>Baki<b>${rm(jum(m)-jum(k))}</b></div><div>Masuk<b class="in">${rm(jum(m))}</b></div><div>Keluar<b class="out">${rm(jum(k))}</b></div></div>
+<div class="kad"><h2>Aliran bulanan</h2>${bl.length?'<svg viewBox="0 0 360 160" role="img" aria-label="Graf aliran bulanan">'+bl.map((b,i)=>v[i].map((x,n)=>`<rect x="${i*58+10+n*21}" y="${135-x/mk*115}" width="19" height="${x/mk*115}" rx="3" fill="var(${n?"--out":"--in"})"/>`).join("")+`<text x="${i*58+30}" y="152" text-anchor="middle">${b.slice(5)}/${b.slice(2,4)}</text>`).join("")+"</svg>":"<p class=mut>Belum ada data.</p>"}</div>
+<div class="kad"><h2>Perbelanjaan ikut kategori</h2>${Object.entries(kum).sort((a,b)=>b[1]-a[1]).map(([n,x])=>`<p>${esc(n)}: ${rm(x)}<span class="bar" style="width:${x/jum(k)*100}%"></span></p>`).join("")||"<p class=mut>Belum ada perbelanjaan.</p>"}</div>`}
+
+function papar(){
+const t=TAB.find(x=>x[0]===tab);
+$("pil").innerHTML=TAB.map(x=>`<button role="tab" aria-selected="${x[0]===tab}" data-t="${x[0]}" style="--w:var(${x[2]})">${x[1]}</button>`).join("");
+let h=`<div class="hero" style="--w:var(${t[2]})"><h2>Ruang ${t[1]}</h2></div>`;
+if(tab==="ydp")h+=ringkas();
+if(tab==="bendahari")h+=ringkas()+(tulis()?borang():"")+`<div class="kad"><h2>Rekod kewangan</h2><input id="cari" type="search" placeholder="Cari butiran, kategori, resit" aria-label="Cari"><div class="d2"><label>Bulan<input type="month" id="bulan"></label><label>Jenis<select id="tapis"><option value="">Semua</option><option value="masuk">Masuk</option><option value="keluar">Keluar</option></select></label></div><button class="u" id="csv" style="--w:var(--bp)">Muat turun (CSV)</button><div id="senarai"></div></div><div class="kad" id="kotak" hidden><h2>Resit</h2><canvas id="kanvas" width="800" height="760" style="width:100%;height:auto;border:1px solid var(--line)"></canvas><button class="u" id="dl" style="--w:var(--bp)">Muat turun resit (PNG)</button><div class="d2"><button class="u" id="kongsi" style="--w:var(--bp)">Kongsi</button><button class="u out" id="batalR" style="--w:var(--bp)">Batal resit</button></div></div>`;
+if(tab==="setiausaha")h+=bahagianFail();
+$("isi").innerHTML=h;
+if(tab==="bendahari"){isiKat();senarai();["cari","bulan","tapis"].forEach(i=>$(i).oninput=senarai)}
+}
+$("pil").onclick=e=>{if(e.target.dataset.t){tab=e.target.dataset.t;papar()}};
+
+const sel=(id,a)=>`<select id="${id}">${a.map(x=>`<option>${x}</option>`).join("")}</select>`;
+function borang(){const hari=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
+return `<div class="kad"><h2>Bayaran ibu bapa</h2><label>Nama ibu bapa / penjaga<input id="pj" maxlength="60"></label><label>Anak (satu baris seorang: nama, kelas)<textarea id="ak" rows="3"></textarea></label><div class="d2"><label>Sumbangan PIBG (RM)<input id="ks" type="number" min="0" step="0.01" value="${localStorage.getItem("ks")||""}"></label><label>Yuran kecemerlangan seorang (RM)<input id="ky" type="number" min="0" step="0.01" value="${localStorage.getItem("ky")||""}"></label></div><label><input id="as" type="checkbox" checked style="width:auto"> Kenakan Sumbangan PIBG (nyahtanda jika keluarga sudah bayar)</label><label>Cara bayaran${sel("cb",["Tunai","Pindahan bank","DuitNow QR","Cek"])}</label><p id="kira" class="mut"></p><button class="u" id="trm" style="--w:var(--bp)">Terima bayaran dan jana resit</button></div>
+<div class="kad"><h2>Rekod lain</h2><label>Jenis<select id="jn"><option value="pertama">Pendapatan pertama (permulaan akaun)</option><option value="masuk">Duit masuk</option><option value="keluar">Duit keluar</option></select></label><label>Kategori<select id="kt"></select></label><div class="d2"><label>Tarikh<input type="date" id="tr" value="${hari}"></label><label>Jumlah (RM)<input type="number" id="jl" min="0.01" step="0.01" inputmode="decimal"></label></div><label>Butiran<input id="bt" maxlength="120"></label><label>Nama pembayar (isi untuk jana resit)<input id="np" maxlength="60"></label><label>No. rujukan / baucar<input id="rj" maxlength="40"></label><button class="u" id="smp" style="--w:var(--bp)">Simpan rekod</button></div>`}
+function isiKat(){const j=$("jn");if(!j)return;j.options[0].disabled=D.some(r=>r.jenis==="pertama");if(j.options[0].disabled&&j.value==="pertama")j.value="masuk";$("kt").innerHTML=KAT[j.value].map(k=>`<option>${k}</option>`).join("")}
+
+const tapis=()=>{const q=($("cari")?.value||"").toLowerCase(),b=$("bulan")?.value,j=$("tapis")?.value;
+return D.filter(r=>(!q||[r.butiran,r.kategori,r.rujukan,r.nama_pembayar,r.no_resit].join(" ").toLowerCase().includes(q))&&(!b||r.tarikh.startsWith(b))&&(!j||(j==="keluar")===kel(r)))};
+function senarai(){$("senarai").innerHTML=tapis().map(r=>`<div class="r"><div>${esc(r.butiran)}<br><small>${esc(r.tarikh)}, ${esc(r.kategori)}${r.rujukan?", "+esc(r.rujukan):""}${r.no_resit?"<br>"+esc(r.no_resit)+", "+esc(r.nama_pembayar):""}${r.batal?" (DIBATALKAN)":""}</small></div><div style="text-align:right"><b class="${kel(r)?"out":"in"}">${kel(r)?"-":"+"}${rm(+r.sen)}</b><br>${r.no_resit?`<button data-rs="${r.id}">Resit</button>`:""}${tulis()&&!r.batal?`<button data-pd="${r.id}">${sah===r.id?"Sahkan":r.no_resit?"Batal":"Padam"}</button>`:""}</div></div>`).join("")||"<p class=mut>Tiada rekod.</p>"}
+
+async function simpan(r){const{data,error}=await sb.from("rekod").insert(r).select().single();
+if(error){msg("Rekod tidak disimpan. Cuba lagi.");return null}msg("");await muat();return data}
+
+async function bayar(){
+const an=$("ak").value.split("\n").map(a=>a.trim()).filter(Boolean).slice(0,10),n=an.length,ks=Math.round($("ks").value*100),ky=Math.round($("ky").value*100);
+const item=[...($("as").checked?[{nama:"Sumbangan PIBG",sen:ks}]:[]),{nama:"Yuran kecemerlangan x"+n,sen:ky*n}],sen=item.reduce((t,x)=>t+x.sen,0);
+if(!$("pj").value.trim()||!n||sen<=0)return($("kira").textContent="Isi nama penjaga, nama anak dan kadar bayaran.");
+localStorage.setItem("ks",$("ks").value);localStorage.setItem("ky",$("ky").value);
+const tr=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
+$("trm").disabled=true;
+const r=await simpan({jenis:"masuk",kategori:"Bayaran/Yuran",tarikh:tr,sen,item,anak:an,nama_pembayar:$("pj").value.trim(),cara:$("cb").value,butiran:item.map(x=>x.nama+" "+rm(x.sen)).join("; ")+" ("+an.join("; ")+")"});
+if(r){papar();resit(r)}else $("trm").disabled=false}
+async function rekodLain(){
+const j=$("jn").value,sen=Math.round($("jl").value*100),np=$("np").value.trim();
+if(!$("tr").value||sen<=0||!$("bt").value.trim())return msg("Isi tarikh, jumlah dan butiran.");
+$("smp").disabled=true;
+const r=await simpan({jenis:j,kategori:$("kt").value,tarikh:$("tr").value,sen,butiran:$("bt").value.trim(),rujukan:$("rj").value.trim()||null,nama_pembayar:np||null,cara:np?"Tunai":null});
+if(r){papar();if(r.no_resit)resit(r)}else $("smp").disabled=false}
+
+function resit(r){
+semasa=r.no_resit;idResit=r.id;$("kotak").hidden=false;$("batalR").textContent="Batal resit";$("batalR").disabled=!!r.batal;
+const isi=[["No. resit",r.no_resit],["Tarikh",r.tarikh.split("-").reverse().join("/")],["Diterima daripada",r.nama_pembayar],...(r.item?[...(r.anak||[]).map((a,i)=>["Anak "+(i+1),a]),...r.item.map(x=>[x.nama,rm(x.sen)])]:[["Bayaran untuk",r.butiran],["Kategori",r.kategori]]),["Cara bayaran",r.cara||"Tunai"],["Jumlah",rm(+r.sen)]];
+const H=Math.max(760,400+isi.length*50),cv=$("kanvas");cv.height=H;const c=cv.getContext("2d");
+c.fillStyle="#fff";c.fillRect(0,0,800,H);c.drawImage($("logo"),340,20,120,120);c.fillStyle="#16213f";c.textAlign="center";c.font="bold 26px sans-serif";
+c.fillText("PERSATUAN IBU BAPA - GURU",400,180);c.fillText("SMK SELINSING",400,212);c.fillText("RESIT RASMI",400,265);c.textAlign="left";
+isi.forEach(([a,v],i)=>{const y=320+i*50;c.font="22px sans-serif";c.fillText(a,40,y);c.font="bold 22px sans-serif";let b=[""];for(const ch of String(v)){if(c.measureText(b[b.length-1]+ch).width>480)b.push("");b[b.length-1]+=ch}b.slice(0,2).forEach((x,j)=>c.fillText(x,280,y+j*22))});
+c.font="18px sans-serif";c.textAlign="center";c.fillText("Resit janaan komputer.",400,H-40);
+if(r.batal){c.fillStyle="#c4262e";c.font="bold 80px sans-serif";c.fillText("DIBATALKAN",400,500)}
+$("kotak").scrollIntoView({behavior:"smooth"})}
+const blobPNG=()=>new Promise(r=>$("kanvas").toBlob(r));
+const simpanFail=(b,nama)=>{const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=nama;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
+
+function bahagianFail(){
+const t=P.peranan==="setiausaha";
+return (t?`<div class="kad"><h2>Muat naik fail</h2><label>Fail (maksimum 10 MB)<input type="file" id="fl"></label><label>Tajuk<input id="ft" maxlength="100"></label><label>Kategori${sel("fk",["Minit","Surat","Laporan","Lain-lain"])}</label><label><input type="checkbox" id="fs" style="width:auto"> Kongsi dengan Bendahari</label><button class="u" id="fu" style="--w:var(--sp)">Muat naik</button></div>`:"")+`<div class="kad"><h2>Fail atas talian</h2>${P.peranan==="bendahari"?"<small>Hanya fail yang dikongsi dipaparkan.</small>":""}`+(F.map(f=>`<div class="r"><div>${esc(f.tajuk)}<br><small>${esc(f.kategori)}${f.kongsi?", dikongsi":""}</small></div><div><button data-fd="${f.id}">Buka</button>${t?`<button data-fk="${f.id}">${f.kongsi?"Henti kongsi":"Kongsi"}</button><button data-fx="${f.id}">${sah===f.id?"Sahkan":"Padam"}</button>`:""}</div></div>`).join("")||"<p class=mut>Tiada fail.</p>")+"</div>"}
+async function muatNaik(){
+const fl=$("fl").files[0],tj=$("ft").value.trim();
+if(!fl||!tj)return msg("Pilih fail dan isi tajuk.");if(fl.size>10485760)return msg("Fail melebihi 10 MB.");
+$("fu").disabled=true;const lp=crypto.randomUUID()+"-"+fl.name.replace(/[^\w.\-]/g,"_");
+if(!await mohon(sb.storage.from("fail-pibg").upload(lp,fl),"Muat naik gagal.")){$("fu").disabled=false;return}
+if(!await mohon(sb.from("fail").insert({tajuk:tj,kategori:$("fk").value,laluan:lp,kongsi:$("fs").checked}),"Fail dimuat naik tetapi tidak direkod.")){await sb.storage.from("fail-pibg").remove([lp])}
+await muat();papar()}
+
+document.addEventListener("click",async e=>{
+const d=e.target.dataset;if(!d)return;
+const id=e.target.id;
+if(id==="trm")return bayar();if(id==="smp")return rekodLain();if(id==="fu")return muatNaik();
+if(id==="dl")return simpanFail(await blobPNG(),semasa+".png");
+if(id==="kongsi"){const b=await blobPNG(),f=new File([b],semasa+".png",{type:"image/png"});
+try{if(navigator.canShare?.({files:[f]}))return await navigator.share({files:[f],title:semasa})}catch(x){if(x.name==="AbortError")return}
+return msg("Kongsi terus tidak disokong di sini. Muat turun resit, kemudian lampirkan dalam WhatsApp.")}
+if(id==="batalR"){if(e.target.textContent!=="Sahkan batal"){e.target.textContent="Sahkan batal";return}
+if(await mohon(sb.from("rekod").update({batal:true}).eq("id",idResit),"Resit tidak dibatalkan.")){await muat();const r=D.find(x=>x.id===idResit);papar();resit(r)}return}
+if(id==="csv"){const q=v=>{let s=String(v??"");if(/^[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
+const t="\ufeff"+[["Tarikh","Jenis","Kategori","Butiran","Rujukan","No. Resit","Pembayar","Status","Masuk (RM)","Keluar (RM)"],...tapis().map(r=>[r.tarikh,r.jenis,r.kategori,r.butiran,r.rujukan,r.no_resit,r.nama_pembayar,r.batal?"Dibatalkan":"Sah",kel(r)||r.batal?"":(r.sen/100).toFixed(2),kel(r)&&!r.batal?(r.sen/100).toFixed(2):""])].map(b=>b.map(q).join(",")).join("\r\n");
+return simpanFail(new Blob([t],{type:"text/csv"}),"kewangan-pibg-smks.csv")}
+if(d.rs){const r=D.find(x=>x.id===d.rs);if(r)resit(r);return}
+if(d.pd){if(sah!==d.pd){sah=d.pd;senarai();return}sah=null;const r=D.find(x=>x.id===d.pd);
+const ok=r.no_resit?await mohon(sb.from("rekod").update({batal:true}).eq("id",r.id),"Tidak dibatalkan."):await mohon(sb.from("rekod").delete().eq("id",r.id),"Tidak dipadam.");
+if(ok){await muat();papar()}return}
+if(d.fd){const f=F.find(x=>x.id===d.fd),{data}=await sb.storage.from("fail-pibg").createSignedUrl(f.laluan,60);if(data){const a=document.createElement("a");a.href=data.signedUrl;a.target="_blank";a.rel="noopener";a.click()}else msg("Fail tidak dapat dibuka.");return}
+if(d.fk){const f=F.find(x=>x.id===d.fk);if(await mohon(sb.from("fail").update({kongsi:!f.kongsi}).eq("id",f.id))){await muat();papar()}return}
+if(d.fx){if(sah!==d.fx){sah=d.fx;papar();return}sah=null;const f=F.find(x=>x.id===d.fx);
+if(await mohon(sb.from("fail").delete().eq("id",f.id),"Fail tidak dipadam.")){await sb.storage.from("fail-pibg").remove([f.laluan]);await muat();papar()}}
+});
+document.addEventListener("input",e=>{if(e.target.id==="jn")isiKat();
+if(["ak","ks","ky","as"].includes(e.target.id)){const n=$("ak").value.split("\n").filter(x=>x.trim()).length,s=($("as").checked?Math.round($("ks").value*100):0)+Math.round($("ky").value*100)*n;$("kira").textContent="Jumlah: "+rm(s)+" ("+n+" anak)"}});
+mula();
+</script>
+</body>
+</html>
