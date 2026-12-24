@@ -35,7 +35,8 @@ svg{width:100%;height:auto}svg text{fill:var(--mut);font-size:11px}.bar{display:
 <p id="mesej" role="status" class="mut"></p>
 <form id="log" class="kad" hidden><h2>Log masuk</h2><label>E-mel<input id="em" type="email" required autocomplete="username"></label><label>Kata laluan<input id="kl" type="password" required autocomplete="current-password"></label><button class="u" style="--w:var(--bp)">Log masuk</button></form>
 <div id="app" hidden>
-<div class="kad" style="margin-top:12px"><small>Selamat datang</small><h2 id="nm" style="font-size:1.15rem;margin:2px 0 6px"></h2><span class="chip" id="pr"></span> <button id="keluar" style="width:auto;padding:3px 10px;float:right">Log keluar</button></div>
+<div class="kad" style="margin-top:12px"><small>Selamat datang</small><h2 id="nm" style="font-size:1.15rem;margin:2px 0 6px"></h2><span class="chip" id="pr"></span> <button id="keluar" style="width:auto;padding:3px 10px;float:right">Log keluar</button><button id="tkl" style="width:auto;padding:3px 10px;float:right;margin-right:6px">Kata laluan</button></div>
+<form id="fkl" class="kad" hidden><h2>Tukar kata laluan</h2><label>Kata laluan baharu (sekurang-kurangnya 8 aksara)<input id="kb" type="password" minlength="8" required autocomplete="new-password"></label><label>Ulang kata laluan<input id="ku" type="password" minlength="8" required autocomplete="new-password"></label><button class="u" style="--w:var(--bp)">Simpan</button></form>
 <div class="pil" id="pil" role="tablist"></div><div id="isi"></div>
 </div>
 </main>
@@ -90,7 +91,7 @@ $("pil").onclick=e=>{if(e.target.dataset.t){tab=e.target.dataset.t;papar()}};
 
 const sel=(id,a)=>`<select id="${id}">${a.map(x=>`<option>${x}</option>`).join("")}</select>`;
 function borang(){const hari=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
-return `<div class="kad"><h2>Bayaran ibu bapa</h2><label>Nama ibu bapa / penjaga<input id="pj" maxlength="60"></label><label>Anak (satu baris seorang: nama, kelas)<textarea id="ak" rows="3"></textarea></label><div class="d2"><label>Sumbangan PIBG (RM)<input id="ks" type="number" min="0" step="0.01" value="${localStorage.getItem("ks")||""}"></label><label>Yuran kecemerlangan seorang (RM)<input id="ky" type="number" min="0" step="0.01" value="${localStorage.getItem("ky")||""}"></label></div><label><input id="as" type="checkbox" checked style="width:auto"> Kenakan Sumbangan PIBG (nyahtanda jika keluarga sudah bayar)</label><label>Cara bayaran${sel("cb",["Tunai","Pindahan bank","DuitNow QR","Cek"])}</label><p id="kira" class="mut"></p><button class="u" id="trm" style="--w:var(--bp)">Terima bayaran dan jana resit</button></div>
+return `<div class="kad"><h2>Bayaran ibu bapa</h2><label>Nama ibu bapa / penjaga<input id="pj" maxlength="60"></label><label>Anak (satu baris seorang: nama, kelas)<textarea id="ak" rows="3"></textarea></label><div class="d2"><label>Sumbangan PIBG (RM)<input id="ks" type="number" min="0" step="0.01" value="${localStorage.getItem("ks")||""}"></label><label>Yuran kecemerlangan seorang (RM)<input id="ky" type="number" min="0" step="0.01" value="${localStorage.getItem("ky")||""}"></label></div><label><input id="as" type="checkbox" checked style="width:auto"> Kenakan Sumbangan PIBG (nyahtanda jika keluarga sudah bayar)</label><p id="nsb" class="out"></p><label>Cara bayaran${sel("cb",["Tunai","Pindahan bank","DuitNow QR","Cek"])}</label><p id="kira" class="mut"></p><button class="u" id="trm" style="--w:var(--bp)">Terima bayaran dan jana resit</button></div>
 <div class="kad"><h2>Rekod lain</h2><label>Jenis<select id="jn"><option value="pertama">Pendapatan pertama (permulaan akaun)</option><option value="masuk">Duit masuk</option><option value="keluar">Duit keluar</option></select></label><label>Kategori<select id="kt"></select></label><div class="d2"><label>Tarikh<input type="date" id="tr" value="${hari}"></label><label>Jumlah (RM)<input type="number" id="jl" min="0.01" step="0.01" inputmode="decimal"></label></div><label>Butiran<input id="bt" maxlength="120"></label><label>Nama pembayar (isi untuk jana resit)<input id="np" maxlength="60"></label><label>No. rujukan / baucar<input id="rj" maxlength="40"></label><button class="u" id="smp" style="--w:var(--bp)">Simpan rekod</button></div>`}
 function isiKat(){const j=$("jn");if(!j)return;j.options[0].disabled=D.some(r=>r.jenis==="pertama");if(j.options[0].disabled&&j.value==="pertama")j.value="masuk";$("kt").innerHTML=KAT[j.value].map(k=>`<option>${k}</option>`).join("")}
 
@@ -163,8 +164,17 @@ if(d.fk){const f=F.find(x=>x.id===d.fk);if(await mohon(sb.from("fail").update({k
 if(d.fx){if(sah!==d.fx){sah=d.fx;papar();return}sah=null;const f=F.find(x=>x.id===d.fx);
 if(await mohon(sb.from("fail").delete().eq("id",f.id),"Fail tidak dipadam.")){await sb.storage.from("fail-pibg").remove([f.laluan]);await muat();papar()}}
 });
-document.addEventListener("input",e=>{if(e.target.id==="jn")isiKat();
+document.addEventListener("input",e=>{if(e.target.id==="jn")isiKat();if(["pj","ak"].includes(e.target.id))semakSumb();
 if(["ak","ks","ky","as"].includes(e.target.id)){const n=$("ak").value.split("\n").filter(x=>x.trim()).length,s=($("as").checked?Math.round($("ks").value*100):0)+Math.round($("ky").value*100)*n;$("kira").textContent="Jumlah: "+rm(s)+" ("+n+" anak)"}});
+$("tkl").onclick=()=>$("fkl").hidden=!$("fkl").hidden;
+$("fkl").onsubmit=async e=>{e.preventDefault();if($("kb").value!==$("ku").value)return msg("Kata laluan tidak sama.");
+if(await mohon(sb.auth.updateUser({password:$("kb").value}),"Kata laluan tidak ditukar. Cuba log masuk semula.")){msg("Kata laluan telah ditukar.");$("fkl").reset();$("fkl").hidden=true}};
+function semakSumb(){
+const n=s=>String(s||"").trim().toLowerCase(),th=String(new Date().getFullYear()),pj=n($("pj").value),ak=$("ak").value.split("\n").map(a=>n(a.split(",")[0])).filter(Boolean);
+const x=D.find(r=>!r.batal&&r.tarikh.startsWith(th)&&(r.item||[]).some(i=>i.nama==="Sumbangan PIBG")&&((pj&&n(r.nama_pembayar)===pj)||(r.anak||[]).some(a=>ak.includes(n(String(a).split(",")[0])))));
+$("as").checked=!x;
+$("nsb").textContent=x?"Sumbangan PIBG tahun ini sudah dibayar (resit "+x.no_resit+", "+x.tarikh.split("-").reverse().join("/")+"). Kotak sumbangan dinyahtanda.":"";
+$("as").dispatchEvent(new Event("input",{bubbles:true}))}
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 mula();
 </script>
