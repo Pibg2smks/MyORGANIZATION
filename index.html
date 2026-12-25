@@ -26,6 +26,7 @@ button{cursor:pointer;font-weight:600}button:disabled{opacity:.5}.u{border:0;bac
 .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}.g3 div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px}.g3 b{display:block}
 .d2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.in{color:var(--in)}.out{color:var(--out)}
 .r{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding:9px 0}.r button{width:auto;padding:5px 10px;margin-left:4px}
+.sub{display:flex;gap:6px;overflow-x:auto;margin:0 0 12px;padding-bottom:4px}.sub button{width:auto;white-space:nowrap;border-radius:999px;padding:7px 12px}.sub button[aria-selected=true]{background:var(--w);border-color:transparent}
 svg{width:100%;height:auto}svg text{fill:var(--mut);font-size:11px}.bar{display:block;height:8px;border-radius:4px;background:var(--out)}
 </style>
 </head>
@@ -155,20 +156,25 @@ $("kotak").scrollIntoView({behavior:"smooth"})}
 const blobPNG=()=>new Promise(r=>$("kanvas").toBlob(r));
 const simpanFail=(b,nama)=>{const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=nama;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
 
+const KATF={setiausaha:["Surat menyurat","Carta organisasi","Minit mesyuarat","Laporan aktiviti/mesyuarat","Lain-lain"],bendahari:["Surat menyurat","Carta organisasi","Laporan kewangan","Laporan aktiviti","Lain-lain"]},LEGACY={"Minit":"Minit mesyuarat","Surat":"Surat menyurat","Laporan":"Laporan aktiviti/mesyuarat","Penyata kewangan":"Laporan kewangan","Baucar / resit":"Lain-lain"},SUB={setiausaha:"Surat menyurat",bendahari:"Surat menyurat"};
+const kf=f=>KATF[f.ruang].includes(f.kategori)?f.kategori:(LEGACY[f.kategori]||"Lain-lain");
 function bahagianFail(ruang){
-const t=P.peranan===ruang,s=ruang==="setiausaha",bn=P.peranan==="bendahari"&&s;
-return (t?`<div class="kad"><h2>Muat naik fail</h2><label>Fail (maksimum 10 MB)<input type="file" id="fl"></label><label>Tajuk<input id="ft" maxlength="100"></label><label>Kategori${sel("fk",s?["Minit","Surat","Laporan","Lain-lain"]:["Laporan aktiviti","Penyata kewangan","Baucar / resit","Lain-lain"])}</label><label><input type="checkbox" id="fs" style="width:auto"> Paparkan di Dashboard (kongsi)</label><button class="u" id="fu" style="--w:var(${s?"--sp":"--bp"})">Muat naik</button></div>`:"")+`<div class="kad"><h2>${s?"Fail atas talian":"Laporan dan fail Bendahari"}</h2>${bn?"<small>Hanya fail yang dikongsi dipaparkan.</small>":""}`+(F.filter(f=>f.ruang===ruang).map(f=>`<div class="r"><div>${esc(f.tajuk)}<br><small>${esc(f.kategori)}, ${esc(String(f.dicipta_pada).slice(0,10))}${f.kongsi?", dikongsi di Dashboard":""}</small></div><div><button data-fd="${f.id}">Buka</button>${t?`<button data-fk="${f.id}">${f.kongsi?"Henti kongsi":"Kongsi di Dashboard"}</button><button data-fx="${f.id}">${sah===f.id?"Sahkan":"Padam"}</button>`:""}</div></div>`).join("")||"<p class=mut>Tiada fail.</p>")+"</div>"}
+const t=P.peranan===ruang,s=ruang==="setiausaha",bn=P.peranan==="bendahari"&&s,w=s?"--sp":"--bp",sb=SUB[ruang],sf=F.filter(f=>f.ruang===ruang);
+return `<div class="sub">${KATF[ruang].map(k=>`<button data-sub="${esc(k)}" data-ruang="${ruang}" aria-selected="${k===sb}" style="--w:var(${w})">${esc(k)} (${sf.filter(f=>kf(f)===k).length})</button>`).join("")}</div>`
++(t?`<div class="kad"><h2>Muat naik ke ${esc(sb)}</h2><label>Fail (maksimum 10 MB)<input type="file" id="fl"></label><label>Tajuk<input id="ft" maxlength="100"></label><label><input type="checkbox" id="fs" style="width:auto"> Paparkan di Dashboard (kongsi)</label><button class="u" id="fu" style="--w:var(${w})">Muat naik</button></div>`:"")
++`<div class="kad"><h2>${esc(sb)}</h2>${bn?"<small>Hanya fail yang dikongsi dipaparkan.</small>":""}`+(sf.filter(f=>kf(f)===sb).map(f=>`<div class="r"><div>${esc(f.tajuk)}<br><small>${esc(String(f.dicipta_pada).slice(0,10))}${f.kongsi?", dikongsi di Dashboard":""}</small></div><div style="display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end"><button data-fd="${f.id}">Buka</button>${t?`<button data-fw="${f.id}">WhatsApp</button><button data-ft="${f.id}">Telegram</button><button data-fk="${f.id}">${f.kongsi?"Henti kongsi":"Kongsi di Dashboard"}</button><button data-fx="${f.id}">${sah===f.id?"Sahkan":"Padam"}</button>`:""}</div></div>`).join("")||"<p class=mut>Tiada fail.</p>")+"</div>"}
 async function muatNaik(){
 const fl=$("fl").files[0],tj=$("ft").value.trim();
 if(!fl||!tj)return msg("Pilih fail dan isi tajuk.");if(fl.size>10485760)return msg("Fail melebihi 10 MB.");
 $("fu").disabled=true;const lp=P.peranan+"/"+crypto.randomUUID()+"-"+fl.name.replace(/[^\w.\-]/g,"_");
 if(!await mohon(sb.storage.from("fail-pibg").upload(lp,fl),"Muat naik gagal.")){$("fu").disabled=false;return}
-if(!await mohon(sb.from("fail").insert({tajuk:tj,kategori:$("fk").value,laluan:lp,kongsi:!!$("fs")?.checked,ruang:P.peranan}),"Fail dimuat naik tetapi tidak direkod.")){await sb.storage.from("fail-pibg").remove([lp])}
+if(!await mohon(sb.from("fail").insert({tajuk:tj,kategori:SUB[P.peranan],laluan:lp,kongsi:!!$("fs")?.checked,ruang:P.peranan}),"Fail dimuat naik tetapi tidak direkod.")){await sb.storage.from("fail-pibg").remove([lp])}
 await muat();papar()}
 
 document.addEventListener("click",async e=>{
 const d=e.target.dataset;if(!d)return;
 const id=e.target.id;
+if(d.sub){SUB[d.ruang]=d.sub;papar();return}
 if(id==="skp"){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();return}
 if(id==="trm")return bayar();if(id==="smp")return rekodLain();if(id==="fu")return muatNaik();
 if(id==="dl")return simpanFail(await blobPNG(),semasa+".png");
@@ -185,6 +191,13 @@ if(d.pd){if(sah!==d.pd){sah=d.pd;senarai();return}sah=null;const r=D.find(x=>x.i
 const ok=r.no_resit?await mohon(sb.from("rekod").update({batal:true}).eq("id",r.id),"Tidak dibatalkan."):await mohon(sb.from("rekod").delete().eq("id",r.id),"Tidak dipadam.");
 if(ok){await muat();papar()}return}
 if(d.fd){const f=F.find(x=>x.id===d.fd),{data}=await sb.storage.from("fail-pibg").createSignedUrl(f.laluan,60);if(data){const a=document.createElement("a");a.href=data.signedUrl;a.target="_blank";a.rel="noopener";a.click()}else msg("Fail tidak dapat dibuka.");return}
+if(d.fw||d.ft){const tg=!!d.ft,f=F.find(x=>x.id===(d.fw||d.ft));msg("Menyediakan fail...");
+const{data:b}=await sb.storage.from("fail-pibg").download(f.laluan);
+if(b){const fl=new File([b],f.tajuk.replace(/[^\w\- ]/g,"_")+(f.laluan.match(/\.\w+$/)||[""])[0],{type:b.type||"application/octet-stream"});
+try{if(navigator.canShare?.({files:[fl]})){msg("");return await navigator.share({files:[fl],title:f.tajuk})}}catch(x){if(x.name==="AbortError")return msg("")}}
+const{data:u}=await sb.storage.from("fail-pibg").createSignedUrl(f.laluan,86400);
+if(!u)return msg("Fail tidak dapat dikongsi.");
+msg("");location.href=tg?"https://t.me/share/url?url="+encodeURIComponent(u.signedUrl)+"&text="+encodeURIComponent(f.tajuk+" (pautan sah 24 jam)"):"https://wa.me/?text="+encodeURIComponent(f.tajuk+"\n"+u.signedUrl+"\n(Pautan sah 24 jam)");return}
 if(d.fk){const f=F.find(x=>x.id===d.fk);if(await mohon(sb.from("fail").update({kongsi:!f.kongsi}).eq("id",f.id))){await muat();papar()}return}
 if(d.fx){if(sah!==d.fx){sah=d.fx;papar();return}sah=null;const f=F.find(x=>x.id===d.fx);
 if(await mohon(sb.from("fail").delete().eq("id",f.id),"Fail tidak dipadam.")){await sb.storage.from("fail-pibg").remove([f.laluan]);await muat();papar()}}
