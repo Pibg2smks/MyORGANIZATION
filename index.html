@@ -26,6 +26,7 @@ button{cursor:pointer;font-weight:600}button:disabled{opacity:.5}.u{border:0;bac
 .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}.g3 div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px}.g3 b{display:block}
 .d2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.in{color:var(--in)}.out{color:var(--out)}
 .r{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding:9px 0}.r button{width:auto;padding:5px 10px;margin-left:4px}
+.al{display:inline-block;border:1px solid var(--line);border-radius:10px;padding:7px 12px;margin:6px 6px 0 0;color:inherit;text-decoration:none;background:var(--card);font-weight:600}
 .sub{display:flex;gap:6px;overflow-x:auto;margin:0 0 12px;padding-bottom:4px}.sub button{width:auto;white-space:nowrap;border-radius:999px;padding:7px 12px}.sub button[aria-selected=true]{background:var(--w);border-color:transparent}
 svg{width:100%;height:auto}svg text{fill:var(--mut);font-size:11px}.bar{display:block;height:8px;border-radius:4px;background:var(--out)}
 </style>
@@ -50,7 +51,7 @@ const rm=s=>(s<0?"-":"")+"RM "+(Math.abs(s)/100).toLocaleString("en-MY",{minimum
 const TAB=[["ydp","Dashboard","--yp"],["setiausaha","Setiausaha","--sp"],["bendahari","Bendahari","--bp"]];
 const LBL={pentadbir:"YDP / NYDP / Pentadbir / AJK",setiausaha:"Setiausaha",bendahari:"Bendahari"};
 const KAT={pertama:["Baki permulaan"],masuk:["Sumbangan","Kutipan","Peruntukan","Bayaran/Yuran","Pemulangan Wang","Lain-lain"],keluar:["Bahan Pembelajaran","Peralatan","Program/Aktiviti","Penyelenggaraan","Pengurusan","Kebajikan","Lain-lain"]};
-let thn=null,P=null,D=[],F=[],tab="ydp",sah=null,semasa=null,idResit="";
+let AJ=[],thn=null,P=null,D=[],F=[],tab="ydp",sah=null,semasa=null,idResit="";
 const msg=t=>$("mesej").textContent=t||"";
 const tulis=()=>["bendahari","setiausaha"].includes(P.peranan);
 const jum=a=>a.reduce((t,r)=>t+(r.batal?0:+r.sen),0);
@@ -68,7 +69,7 @@ P=data;$("log").hidden=true;$("app").hidden=false;$("nm").textContent=P.nama;$("
 await muat();papar()}
 async function muat(){
 const[a,b]=await Promise.all([sb.from("rekod").select("*").order("tarikh",{ascending:false}).order("dicipta_pada",{ascending:false}),sb.from("fail").select("*").order("dicipta_pada",{ascending:false})]);
-if(a.error||b.error)msg("Data tidak dapat dimuatkan.");D=a.data||[];F=b.data||[]}
+if(a.error||b.error)msg("Data tidak dapat dimuatkan.");D=a.data||[];F=b.data||[];const c=await sb.from("ajk").select("*").order("dicipta_pada");AJ=c.data||[]}
 
 function ringkas(){
 const m=D.filter(r=>!kel(r)),k=D.filter(kel),bl=[...new Set(D.map(r=>r.tarikh.slice(0,7)))].sort().slice(-6);
@@ -101,6 +102,27 @@ return `<div style="display:flex;gap:8px;align-items:end"><label style="flex:1">
 <div class="kad"><h2>Perbelanjaan ikut kategori</h2>${donut(kum)}</div>
 <div class="kad"><h2>Fail dikongsi</h2>${F.filter(f=>f.kongsi).map(f=>`<div class="r"><div>${esc(f.tajuk)}<br><small>${esc(f.kategori)}</small></div><button data-fd="${f.id}">Buka</button></div>`).join("")||"<p class=mut>Tiada fail dikongsi.</p>"}</div>`}
 document.addEventListener("change",e=>{if(e.target.id==="thn"){thn=e.target.value;papar()}});
+const JAWATAN=["PENTADBIR","YDP","NYDP","SETIAUSAHA","BENDAHARI","AJK IBU BAPA","AJK GURU","JURUAUDIT DALAMAN (GURU)","JURUAUDIT DALAMAN (IBU BAPA)"];
+const ajkSusun=()=>[...AJ].sort((a,b)=>JAWATAN.indexOf(a.jawatan)-JAWATAN.indexOf(b.jawatan)||a.nama.localeCompare(b.nama));
+function ajkPanel(){
+const t=P.peranan==="setiausaha";
+return `<div class="kad"><h2>Senarai AJK untuk carta</h2>`+(ajkSusun().map(a=>`<div class="r"><div style="display:flex;gap:10px;align-items:center">${a.gambar?`<a target="_blank" rel="noopener"><img data-p="${esc(a.gambar)}" alt="" width="48" height="48" style="border-radius:50%;object-fit:cover;background:var(--line)"></a>`:""}<div>${esc(a.nama)}<br><small>${esc(a.jawatan)}, ${esc(a.pengalaman)} tahun${a.telefon?", "+esc(a.telefon):""}</small></div></div>${t?`<button data-ax="${a.id}">${sah===a.id?"Sahkan":"Padam"}</button>`:""}</div>`).join("")||"<p class=mut>Belum ada AJK.</p>")+"</div>"
++(t?`<div class="kad"><h2>Tambah AJK</h2><label>Nama<input id="an" maxlength="80"></label><label>Jawatan${sel("aj",JAWATAN)}</label><label>Pengalaman dalam PIBG${sel("ap",[1,2,3,4,5,6,7,8,9,10].map(n=>n+" tahun"))}</label><label>No. telefon<input id="at" type="tel" maxlength="20"></label><label>Gambar (maksimum 3 MB)<input id="ag" type="file" accept="image/*"></label><button class="u" id="aa" style="--w:var(--sp)">Tambah AJK</button></div>
+<div class="kad"><h2>Jana carta dengan AI</h2><small>Sistem menyediakan prompt, dan anda tampal dalam Claude, ChatGPT atau Gemini. Nama dan gambar akan dihantar kepada syarikat AI yang anda pilih, jadi dapatkan persetujuan AJK terlebih dahulu.</small><label><input type="checkbox" id="pt" style="width:auto"> Sertakan no. telefon dalam prompt</label><label>Arahan tambahan (pilihan)<textarea id="px" rows="2"></textarea></label><button class="u" id="pj2" style="--w:var(--sp)">Jana prompt</button><div id="pout" hidden><label>Prompt<textarea id="pteks" rows="9" readonly></textarea></label><button class="u" id="psalin" style="--w:var(--sp)">Salin prompt</button><p><a class="al" href="https://claude.ai/new" target="_blank" rel="noopener">Buka Claude</a><a class="al" href="https://chatgpt.com/" target="_blank" rel="noopener">Buka ChatGPT</a><a class="al" href="https://gemini.google.com/app" target="_blank" rel="noopener">Buka Gemini</a></p><small>Lampirkan gambar AJK dalam AI mengikut nombor senarai. Tekan gambar kecil untuk membukanya dan menyimpannya. Selepas carta siap, muat naik hasilnya melalui borang Muat naik di atas.</small></div></div>`:"")}
+function janaPrompt(){
+const tel=$("pt").checked,tx=$("px").value.trim();
+return `Sila bantu saya reka Carta Organisasi untuk PIBG SMK Selinsing (Persatuan Ibu Bapa-Guru Sekolah Menengah Kebangsaan Selinsing).\n\nSenarai ahli jawatankuasa (ikut tertib hierarki):\n`+ajkSusun().map((a,i)=>`${i+1}. ${a.nama} | ${a.jawatan} | pengalaman PIBG ${a.pengalaman} tahun${tel&&a.telefon?" | tel "+a.telefon:""}${a.gambar?" | ada gambar":""}`).join("\n")+`\n\nKeperluan:\n- Susun mengikut hierarki: Pentadbir, YDP, NYDP, Setiausaha dan Bendahari, AJK (ibu bapa dan guru), kemudian Juruaudit Dalaman.\n- Paparkan nama, jawatan dan tempoh pengalaman pada setiap kotak.\n- Gaya bersih, profesional dan mudah dibaca, sesuai dicetak pada kertas A4 landskap.\n- Warna lembut: biru, kuning dan hijau.\n- Saya akan lampirkan gambar AJK mengikut nombor senarai; letakkan dalam bulatan di atas nama.\n- Berikan hasil sebagai satu halaman HTML yang boleh disimpan, atau gambar jika anda boleh menghasilkannya.\n- Jangan tambah nama atau jawatan yang tiada dalam senarai.`+(tx?`\n\nArahan tambahan: ${tx}`:"")}
+async function muatGambar(){const im=[...document.querySelectorAll("img[data-p]")];if(!im.length)return;
+const{data}=await sb.storage.from("ajk-gambar").createSignedUrls(im.map(i=>i.dataset.p),3600);
+(data||[]).forEach((x,i)=>{if(x.signedUrl){im[i].src=x.signedUrl;im[i].parentElement.href=x.signedUrl}})}
+async function tambahAjk(){
+const nama=$("an").value.trim(),fl=$("ag").files[0];
+if(!nama)return msg("Isi nama AJK.");if(fl&&(fl.size>3145728||!fl.type.startsWith("image/")))return msg("Gambar mesti imej dan tidak melebihi 3 MB.");
+$("aa").disabled=true;let gp=null;
+if(fl){gp=crypto.randomUUID()+"-"+fl.name.replace(/[^\w.\-]/g,"_");if(!await mohon(sb.storage.from("ajk-gambar").upload(gp,fl),"Gambar tidak dimuat naik.")){$("aa").disabled=false;return}}
+const ok=await mohon(sb.from("ajk").insert({nama,jawatan:$("aj").value,pengalaman:parseInt($("ap").value),telefon:$("at").value.trim()||null,gambar:gp}),"AJK tidak disimpan. Pastikan SQL 05 sudah dijalankan.");
+if(!ok&&gp)await sb.storage.from("ajk-gambar").remove([gp]);
+await muat();papar()}
 function papar(){
 const t=TAB.find(x=>x[0]===tab);
 const TB=P.peranan==="pentadbir"?[TAB[0]]:TAB;$("pil").hidden=TB.length<2;$("pil").innerHTML=TB.map(x=>`<button role="tab" aria-selected="${x[0]===tab}" data-t="${x[0]}" style="--w:var(${x[2]})">${x[1]}</button>`).join("");
@@ -109,7 +131,7 @@ if(tab==="ydp")h+=dash();
 if(tab==="bendahari")h+=ringkas()+(tulis()?borang():"")+`<div class="kad"><h2>Rekod kewangan</h2><input id="cari" type="search" placeholder="Cari butiran, kategori, resit" aria-label="Cari"><div class="d2"><label>Bulan<input type="month" id="bulan"></label><label>Jenis<select id="tapis"><option value="">Semua</option><option value="masuk">Masuk</option><option value="keluar">Keluar</option></select></label></div><button class="u" id="csv" style="--w:var(--bp)">Muat turun (CSV)</button><div id="senarai"></div></div><div class="kad" id="kotak" hidden><h2>Resit</h2><canvas id="kanvas" width="800" height="760" style="width:100%;height:auto;border:1px solid var(--line)"></canvas><button class="u" id="dl" style="--w:var(--bp)">Muat turun resit (PNG)</button><div class="d2"><button class="u" id="kongsi" style="--w:var(--bp)">Hantar resit</button><button class="u out" id="batalR" style="--w:var(--card);border:2px solid var(--out)">Batal resit</button></div></div>`;
 if(tab==="setiausaha")h+=bahagianFail("setiausaha");
 if(tab==="bendahari")h+=bahagianFail("bendahari");
-$("isi").innerHTML=h;
+$("isi").innerHTML=h;muatGambar();
 if(tab==="bendahari"){isiKat();senarai();["cari","bulan","tapis"].forEach(i=>$(i).oninput=senarai)}
 }
 $("pil").onclick=e=>{if(e.target.dataset.t){tab=e.target.dataset.t;papar()}};
@@ -158,7 +180,8 @@ const simpanFail=(b,nama)=>{const a=document.createElement("a");a.href=URL.creat
 
 const KATF={setiausaha:["Surat menyurat","Carta organisasi","Minit mesyuarat","Laporan aktiviti/mesyuarat","Lain-lain"],bendahari:["Surat menyurat","Carta organisasi","Laporan kewangan","Laporan aktiviti","Lain-lain"]},LEGACY={"Minit":"Minit mesyuarat","Surat":"Surat menyurat","Laporan":"Laporan aktiviti/mesyuarat","Penyata kewangan":"Laporan kewangan","Baucar / resit":"Lain-lain"},SUB={setiausaha:"Surat menyurat",bendahari:"Surat menyurat"};
 const kf=f=>KATF[f.ruang].includes(f.kategori)?f.kategori:(LEGACY[f.kategori]||"Lain-lain");
-function bahagianFail(ruang){
+function bahagianFail(ruang){return bahagianFail0(ruang)+(ruang==="setiausaha"&&SUB.setiausaha==="Carta organisasi"?ajkPanel():"")}
+function bahagianFail0(ruang){
 const t=P.peranan===ruang,s=ruang==="setiausaha",bn=P.peranan==="bendahari"&&s,w=s?"--sp":"--bp",sb=SUB[ruang],sf=F.filter(f=>f.ruang===ruang);
 return `<div class="sub">${KATF[ruang].map(k=>`<button data-sub="${esc(k)}" data-ruang="${ruang}" aria-selected="${k===sb}" style="--w:var(${w})">${esc(k)} (${sf.filter(f=>kf(f)===k).length})</button>`).join("")}</div>`
 +(t?`<div class="kad"><h2>Muat naik ke ${esc(sb)}</h2><label>Fail (maksimum 10 MB)<input type="file" id="fl"></label><label>Tajuk<input id="ft" maxlength="100"></label><label><input type="checkbox" id="fs" style="width:auto"> Paparkan di Dashboard (kongsi)</label><button class="u" id="fu" style="--w:var(${w})">Muat naik</button></div>`:"")
@@ -175,6 +198,11 @@ document.addEventListener("click",async e=>{
 const d=e.target.dataset;if(!d)return;
 const id=e.target.id;
 if(d.sub){SUB[d.ruang]=d.sub;papar();return}
+if(id==="aa")return tambahAjk();
+if(id==="pj2"){$("pteks").value=janaPrompt();$("pout").hidden=false;return}
+if(id==="psalin"){try{await navigator.clipboard.writeText($("pteks").value);msg("Prompt disalin.")}catch(x){$("pteks").select();msg("Tekan lama pada teks dan pilih Salin.")}return}
+if(d.ax){if(sah!==d.ax){sah=d.ax;papar();return}sah=null;const a=AJ.find(x=>x.id===d.ax);
+if(await mohon(sb.from("ajk").delete().eq("id",a.id),"AJK tidak dipadam.")){if(a.gambar)await sb.storage.from("ajk-gambar").remove([a.gambar]);await muat();papar()}return}
 if(id==="skp"){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();return}
 if(id==="trm")return bayar();if(id==="smp")return rekodLain();if(id==="fu")return muatNaik();
 if(id==="dl")return simpanFail(await blobPNG(),semasa+".png");
